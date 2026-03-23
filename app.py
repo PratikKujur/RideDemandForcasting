@@ -1,4 +1,14 @@
 """Streamlit Dashboard for Ride Demand Forecasting & Analytics."""
+import os
+import sys
+from pathlib import Path
+
+if hasattr(sys, '_MEIPASS'):
+    base_path = Path(sys._MEIPASS)
+else:
+    base_path = Path(__file__).parent
+
+sys.path.insert(0, str(base_path / "src"))
 
 import streamlit as st
 import pandas as pd
@@ -6,12 +16,8 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent / "src"))
-
-from uberopt.data_loader import load_and_clean
+from uberopt.data_loader import load_and_clean, load_data_from_huggingface, clean_data
 from uberopt.features import engineer_features, create_hourly_demand, get_zone_demand
 from uberopt.forecast import get_forecast, prepare_forecast_data
 from uberopt.insights import get_all_insights
@@ -229,11 +235,22 @@ def main():
     
     st.sidebar.header("⚙️ Configuration")
     
-    data_path = st.sidebar.text_input(
-        "Data Directory",
-        value="data/archive",
-        help="Path to the folder containing Uber data CSV files"
+    data_source = st.sidebar.radio(
+        "Data Source",
+        ["Local Folder", "Hugging Face Dataset"],
+        index=1,
+        help="Choose where to load data from"
     )
+    
+    if data_source == "Local Folder":
+        data_path = st.sidebar.text_input(
+            "Data Directory",
+            value="data/archive",
+            help="Path to the folder containing Uber data CSV files"
+        )
+    else:
+        data_path = "data/archive"
+        st.sidebar.info("Loading data from Hugging Face: Pratik-kujur26/RideOptimization")
     
     sample_size = st.sidebar.slider(
         "Sample Size",
@@ -262,7 +279,12 @@ def main():
     
     try:
         with st.spinner("Loading and processing data..."):
-            df = load_data(data_path, sample_size)
+            if data_source == "Hugging Face Dataset":
+                df_raw = load_data_from_huggingface(sample_size)
+                df = clean_data(df_raw)
+                df = engineer_features(df)
+            else:
+                df = load_data(data_path, sample_size)
         
         tab1, tab2, tab3, tab4 = st.tabs([
             "📊 Overview",
@@ -287,8 +309,12 @@ def main():
                 st.metric("Avg Daily Rides", f"{avg_daily:,.0f}")
             
             with col4:
-                peak_hour = df.groupby("hour").size().idxmax()
-                st.metric("Peak Hour", f"{peak_hour}:00")
+                hour_counts = df.groupby("hour").size()
+                if len(hour_counts) > 0:
+                    peak_hour = hour_counts.idxmax()
+                    st.metric("Peak Hour", f"{peak_hour}:00")
+                else:
+                    st.metric("Peak Hour", "N/A")
             
             st.plotly_chart(create_map(df), use_container_width=True)
         
