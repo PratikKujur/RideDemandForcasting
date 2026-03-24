@@ -235,22 +235,7 @@ def main():
     
     st.sidebar.header("⚙️ Configuration")
     
-    data_source = st.sidebar.radio(
-        "Data Source",
-        ["Local Folder", "Hugging Face Dataset"],
-        index=1,
-        help="Choose where to load data from"
-    )
-    
-    if data_source == "Local Folder":
-        data_path = st.sidebar.text_input(
-            "Data Directory",
-            value="data/archive",
-            help="Path to the folder containing Uber data CSV files"
-        )
-    else:
-        data_path = "data/archive"
-        st.sidebar.info("Loading data from Hugging Face: Pratik-kujur26/RideOptimization")
+    st.sidebar.info("Data source: Hugging Face (Pratik-kujur26/RideOptimization)")
     
     sample_size = st.sidebar.slider(
         "Sample Size",
@@ -278,13 +263,10 @@ def main():
     )
     
     try:
-        with st.spinner("Loading and processing data..."):
-            if data_source == "Hugging Face Dataset":
-                df_raw = load_data_from_huggingface(sample_size)
-                df = clean_data(df_raw)
-                df = engineer_features(df)
-            else:
-                df = load_data(data_path, sample_size)
+        with st.spinner("Loading data from Hugging Face..."):
+            df_raw = load_data_from_huggingface(sample_size)
+            df = clean_data(df_raw)
+            df = engineer_features(df)
         
         tab1, tab2, tab3, tab4 = st.tabs([
             "📊 Overview",
